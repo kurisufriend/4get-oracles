@@ -1148,7 +1148,7 @@ class frontend{
 						"ddg" => "DuckDuckGo",
 						"yandex" => "Yandex",
 						"brave" => "Brave",
-						"google" => "Google",
+						//"google" => "Google",
 						"google_api" => "Google API",
 						"google_cse" => "Google CSE",
 						"yahoo_japan" => "Yahoo! JAPAN",
@@ -1183,7 +1183,7 @@ class frontend{
 						"ddg" => "DuckDuckGo",
 						"brave" => "Brave",
 						"yandex" => "Yandex",
-						"google" => "Google",
+						//"google" => "Google",
 						"yahoo_japan" => "Yahoo! JAPAN",
 						"startpage" => "Startpage",
 						"naver" => "Naver",
@@ -1201,7 +1201,7 @@ class frontend{
 					"option" => [
 						"ddg" => "DuckDuckGo",
 						"brave" => "Brave",
-						"google" => "Google",
+						//"google" => "Google",
 						"yahoo_japan" => "Yahoo! JAPAN",
 						"startpage" => "Startpage",
 						//"mojeek" => "Mojeek",
@@ -1214,8 +1214,7 @@ class frontend{
 				$filters["scraper"] = [
 					"display" => "Scraper",
 					"option" => [
-						"sc" => "SoundCloud",
-						"swisscows" => "Swisscows (SoundCloud)"
+						"sc" => "SoundCloud"
 						//"spotify" => "Spotify"
 					]
 				];

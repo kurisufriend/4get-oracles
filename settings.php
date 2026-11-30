@@ -223,10 +223,10 @@ $settings = [
 						"value" => "brave",
 						"text" => "Brave"
 					],
-					[
+					/*[
 						"value" => "google",
 						"text" => "Google"
-					],
+					],*/
 					[
 						"value" => "google_api",
 						"text" => "Google API"
@@ -321,10 +321,10 @@ $settings = [
 						"value" => "yandex",
 						"text" => "Yandex"
 					],
-					[
+					/*[
 						"value" => "google",
 						"text" => "Google"
-					],
+					],*/
 					[
 						"value" => "yahoo_japan",
 						"text" => "Yahoo! JAPAN",
@@ -367,10 +367,10 @@ $settings = [
 						"value" => "brave",
 						"text" => "Brave"
 					],
-					[
+					/*[
 						"value" => "google",
 						"text" => "Google"
-					],
+					],*/
 					[
 						"value" => "yahoo_japan",
 						"text" => "Yahoo! JAPAN",
@@ -396,10 +396,6 @@ $settings = [
 					[
 						"value" => "sc",
 						"text" => "SoundCloud"
-					],
-					[
-						"value" => "swisscows",
-						"text" => "Swisscows"
 					]
 					/*[
 						"value" => "spotify",
