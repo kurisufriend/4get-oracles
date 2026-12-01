@@ -473,6 +473,8 @@ class brave{
 		$this->fuckhtml->load($html);
 		$datas = $this->get_js();
 		
+		//print_r($datas);
+		
 		$has_found_body = false;
 		
 		foreach($datas as $data){
@@ -865,6 +867,14 @@ class brave{
 							)
 						),
 					"url" => $this->convert_goto_to_resolver($result["url"]),
+					"cuckurl" =>
+						$result["meta_url"]["scheme"] . "://" .
+						$result["meta_url"]["hostname"] .
+						preg_replace(
+							'/ *› */',
+							"/",
+							$result["meta_url"]["path"]
+						),
 					"date" => $date,
 					"type" => "web",
 					"thumb" => $thumb,
