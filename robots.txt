@@ -19,5 +19,8 @@ Disallow: /videos
 Disallow: /news
 Disallow: /music
 Disallow: /proxy
-Disallow: /api/v1/ac
+Disallow: /resolver
+Disallow: /api/
 Allow: /
+
+Sitemap: https://4get.ca/sitemap
