@@ -104,8 +104,8 @@ cd 4get/extra/4play
 npm install @lawlers/4play
 sudo npm install -g nodemon
 
-# edit line 7 where it says 'var password = "cnc";'. Use a strong password.
-nano page-render.js
+# edit the password to something secure.
+nano extras/4play/config.json
 
 # test the server
 nodemon page-render.js
