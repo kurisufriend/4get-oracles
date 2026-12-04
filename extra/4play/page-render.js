@@ -282,7 +282,7 @@ function get_proxy(proxy_line){
 
 fplay.event.on("server_ready", function(){
 	
-	console.log("listening on port " + config.port + " (timeout=" + config.timeout + ")");
+	console.log("4play interface listening on port " + config.port_4play + " (timeout=" + config.timeout + ")");
 });
 
 fplay.event.on("browser_connect", async function(ws){
