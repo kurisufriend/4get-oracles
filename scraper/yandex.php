@@ -443,7 +443,7 @@ class yandex{
 			[$npt, $proxy] = $this->backend->get($get["npt"], "web");
 			
 			$html =
-				$this->get(
+				$this->web_get(
 					$proxy,
 					"https://yandex.com" . $npt,
 					[],
