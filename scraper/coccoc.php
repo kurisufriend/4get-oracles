@@ -119,7 +119,7 @@ class coccoc{
 		];
 	}
 	
-	private function handle_redir($proxy, $html){
+	private function handle_challenge($proxy, $html){
 		
 		$this->fuckhtml->load($html);
 		
@@ -132,19 +132,65 @@ class coccoc{
 			$this->fuckhtml
 			->getTextContent(
 				$title[0]
-			) == "Redirecting..."
+			) == "Checking your browser..."
 		){
 			
-			// get cookie
+			// get token
+			preg_match(
+				'/var prefix ?= ?"([^"]+)"/i',
+				$html,
+				$prefix
+			);
+			
+			// get shift
+			preg_match(
+				'/var prefix.*shift ?= ?([^,;]+)/',
+				$html,
+				$shift
+			);
+			
+			preg_match(
+				'/var prefix.*nonce ?= ?([^,;]+)/',
+				$html,
+				$nonce
+			);
+			
 			if(
-				preg_match(
-					'/document\.cookie ?= ?"([^;"]+).*"/',
-					$html,
-					$cookie
-				) === 0
+				!isset($prefix[1]) ||
+				!isset($shift[1]) ||
+				!isset($nonce[1])
 			){
 				
-				throw new Exception("Failed to grep cookie");
+				throw new Exception("Failed to grep prefix, shift or nonce");
+			}
+			
+			$prefix = $prefix[1];
+			$shift = $this->evaluate($shift[1]);
+			$nonce = $this->evaluate($nonce[1]);
+			
+			$max_attempts = 1000000;
+			$attempts = 0;
+			$tries = 0;
+			$solution = null;
+			
+			while($attempts < $max_attempts){
+				$candidate = $prefix . $nonce;
+
+				// First 4 bytes of the digest as an unsigned big-endian 32-bit int
+				$digest = hash('sha256', $candidate, true);
+				$w0 = unpack('N', $digest)[1];
+
+				if(($w0 >> $shift) === 0){
+					$solution = $candidate;
+				}
+				
+				$nonce++;
+				$attempts++;
+			}
+			
+			if($solution === null){
+				
+				throw new Exception("Reached max attempts on PoW");
 			}
 			
 			// get redirect URL
@@ -165,7 +211,7 @@ class coccoc{
 					$this->get(
 						$proxy,
 						$redir[1],
-						$cookie[1],
+						"MGT_XEI4_AI={$solution}; savedS=direct; serp_version=29949326/c6d3d3b",
 						[]
 					);
 			}catch(Exception $error){
@@ -376,7 +422,7 @@ class coccoc{
 		}
 		//$html = file_get_contents("scraper/coccoc.html");
 		
-		$html = $this->handle_redir($proxy, $html);
+		$html = $this->handle_challenge($proxy, $html);
 		
 		$html = explode("window.composerResponse", $html, 2);
 		
@@ -785,7 +831,7 @@ class coccoc{
 			throw new Exception("Failed to get search page");
 		}
 		
-		$html = $this->handle_redir($proxy, $html);
+		$html = $this->handle_challenge($proxy, $html);
 		
 		$html = explode("window.composerResponse", $html, 2);
 		
@@ -911,6 +957,139 @@ class coccoc{
 		
 		return trim($title, " .\t\n\r\0\x0B…");
 	}
+	
+	// shamelessly stolen from claude
+	// i had written my own calc function but mathfags had to make pemdas a thing
+	// why is 1+1*2 = 3 ? theres no reason for it to be this shit
+	// if i write * 4 i obviously mean (1+1) * 2 = 4 not 1+(1*2) = 3
+	// muh operator precendence FUCK YOU what about human intuition you fucks
+	private function calc(string $string){
+
+		return $this->evaluate(str_replace(" ", "", $string));
+	}
+	
+	private function evaluate(string $string): float{
+
+		$values = [];
+		$ops = [];
+		$sign = "";
+		$buffer = "";
+		$last_was_num = false;
+		$len = strlen($string);
+
+		// tokenize straight into $values and $ops
+		for($i=0; $i<$len; $i++){
+
+			$char = $string[$i];
+
+			if(in_array($char, ["+", "-", "*", "/"])){
+
+				if($last_was_num){
+
+					if($buffer !== ""){
+						$values[] = floatval($buffer);
+						$buffer = "";
+					}
+
+					$ops[] = $char;       // binary operator
+					$last_was_num = false;
+				}else{
+					$sign = $char;        // unary sign, applies to next operand
+				}
+
+				continue;
+			}
+
+			if(in_array($char, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", ","])){
+
+				if($char == ","){ $char = "."; }
+
+				if($buffer === ""){
+					$buffer = $sign;
+					$sign = "";
+				}
+
+				$buffer .= $char;
+				$last_was_num = true;
+				continue;
+			}
+
+			if($char === "("){
+
+				if($buffer !== ""){
+					$values[] = floatval($buffer);
+					$buffer = "";
+				}
+
+				// find the matching closing parenthesis
+				$depth = 1;
+				$start = $i + 1;
+
+				for($i++; $i<$len; $i++){
+
+					if($string[$i] === "("){
+						$depth++;
+					}elseif($string[$i] === ")"){
+						$depth--;
+						if($depth === 0){ break; }
+					}
+				}
+
+				if($depth !== 0){
+					throw new Exception("Unbalanced parentheses");
+				}
+
+				// evaluate what's inside, recursively
+				$inner = $this->evaluate(substr($string, $start, $i - $start));
+
+				if($sign === "-"){ $inner = -$inner; }
+				$sign = "";
+
+				$values[] = $inner;
+				$last_was_num = true;
+			}
+		}
+
+		if($buffer !== ""){
+			$values[] = floatval($buffer);
+		}
+
+		if(count($values) !== count($ops) + 1){
+			throw new Exception("Malformed expression");
+		}
+
+		// pass 1: handle * and / (higher precedence)
+		$new_values = [$values[0]];
+		$new_ops = [];
+
+		for($i = 0; $i < count($ops); $i++){
+
+			$next = $values[$i + 1];
+
+			if($ops[$i] === "*"){
+				$new_values[count($new_values) - 1] *= $next;
+			}elseif($ops[$i] === "/"){
+				$new_values[count($new_values) - 1] /= $next;
+			}else{
+				$new_ops[] = $ops[$i];
+				$new_values[] = $next;
+			}
+		}
+
+		// pass 2: handle + and - (left to right)
+		$result = $new_values[0];
+
+		for($i = 0; $i < count($new_ops); $i++){
+
+			$result = match($new_ops[$i]){
+				"+" => $result + $new_values[$i + 1],
+				"-" => $result - $new_values[$i + 1],
+			};
+		}
+
+		return $result;
+	}
+
 	
 	private function int2hms($seconds){
 		
