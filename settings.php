@@ -367,10 +367,10 @@ $settings = [
 						"value" => "brave",
 						"text" => "Brave"
 					],
-					/*[
+					[
 						"value" => "google",
 						"text" => "Google"
-					],*/
+					],
 					[
 						"value" => "yahoo_japan",
 						"text" => "Yahoo! JAPAN",

@@ -6,6 +6,7 @@ class resolver{
 	
 	public const resolvers = [
 		"google",
+		"google_news",
 		"brave"
 	];
 	
