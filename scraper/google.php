@@ -983,8 +983,7 @@ class google{
 			
 			$html = &$data["data"];
 			$container = &$data["container"];
-			//file_put_contents("scraper/google-jp.html", $html);
-			//$html = file_get_contents("scraper/doc1.html");
+			//$html = file_get_contents("scraper/google.html");
 			//$container = "";
 		}
 		
@@ -1030,17 +1029,984 @@ class google{
 		$this->scrape_dimg($html);
 		$this->scrape_imagearr($html);
 		
-		$content =
+		$div =
 			$this->fuckhtml
-			->getElementById(
-				"rso"
+			->getElementsByTagName(
+				"div"
 			);
 		
-		if($content === null){
+		// for after
+		$rso =
+			$this->fuckhtml
+			->getElementById(
+				"rso",
+				$div
+			);
+		
+		//
+		// get did you mean bullshit
+		//
+		$ddm =
+			$this->fuckhtml
+			->getElementsByTagName(
+				"dynamic-visibility-control"
+			);
+		
+		if(count($ddm) !== 0){
+			
+			$this->fuckhtml->load($ddm[0]);
+			
+			$as =
+				$this->fuckhtml
+				->getElementsByTagName("a");
+			
+			$as_clean = [];
+			$q_clean = [];
+			
+			foreach($as as $a){
+				
+				$as_clean[] =
+					$this->fuckhtml
+					->getTextContent(
+						$a["attributes"]["href"]
+					);
+			}
+			
+			foreach($as_clean as $clean){
+				
+				$clean = parse_url($clean, PHP_URL_QUERY);
+				parse_str($clean, $clean);
+				
+				if(isset($clean["q"])){
+					
+					$q_clean[] = $clean["q"];
+				}
+			}
+			
+			switch(count($q_clean)){
+				
+				case 2:
+					$out["spelling"] = [
+						"type" => "including",
+						"using" => $q_clean[0],
+						"correction" => $q_clean[1]
+					];
+					break;
+				
+				case 1:
+					$out["spelling"] = [
+						"type" => "not_many",
+						"using" => $get["s"],
+						"correction" => $q_clean[0]
+					];
+					break;
+					
+			}
+			
+			// reset
+			$this->fuckhtml->load($html);
+		}
+		
+		//
+		// parse bottom stuff
+		//
+		$botstuff =
+			$this->fuckhtml
+			->getElementById(
+				"botstuff",
+				$div
+			);
+		
+		if($botstuff !== null){
+			
+			$this->fuckhtml->load($botstuff);
+			
+			//
+			// get related searches
+			//
+			$recs =
+				$this->fuckhtml
+				->getElementsByClassName(
+					$this->getstyle([
+						"align-items" => "center",
+						"background" => "#f1f3f4",
+						"border-radius" => "8px",
+						"display" => "flex",
+						"height" => "52px",
+						"justify-content" => "center",
+						"margin" => "4px 0 4px 0",
+						"padding" => "0 8px 0 16px"
+					])
+				);
+			
+			foreach($recs as $rec){
+				
+				$out["related"][] =
+					$this->fuckhtml
+					->getTextContent(
+						$rec
+					);
+			}
+			
+			//
+			// get next page
+			//
+			$npt =
+				$this->fuckhtml
+				->getElementById(
+					"pnnext"
+				);
+			
+			if($npt !== false){
+				
+				$out["npt"] =
+					$this->backend->store(
+						json_encode([
+							"u" =>
+								$this->fuckhtml
+								->getTextContent(
+									$npt["attributes"]["href"]
+								),
+							"c" => $container
+						]),
+						"web",
+						$proxy
+					);
+			}
+			
+			//
+			// get copyright notices
+			//
+			$notices =
+				$this->fuckhtml
+				->getElementsByAttributeName(
+					"data-hveid",
+					"i"
+				);
+			
+			$dmca = [];
+			$dmca_counter = 0;
+			$local_laws = false;
+			
+			foreach($notices as $notice){
+				
+				$notice_text =
+					strtolower(
+						$this->fuckhtml
+						->getTextContent(
+							$notice
+						)
+					);
+				
+				// Some results may have been delisted consistent with local laws. Learn more
+				if(str_contains($notice_text, "local laws")){
+					
+					$local_laws = true;
+					continue;
+				}
+				
+				// In response to a legal request submitted to Google, we have removed 1 result(s) from this page. If you wish, you may read more about the request at LumenDatabase.org
+				// In response to multiple complaints we received under the US Digital Millennium Copyright Act , we have removed 3 results from this page. If you wish, you may read the DMCA complaints that caused the removals at LumenDatabase.org
+				if(str_contains($notice_text, "lumendatabase")){
+					
+					$this->fuckhtml->load($notice);
+					
+					$as =
+						$this->fuckhtml
+						->getElementsByTagName(
+							"a"
+						);
+					
+					foreach($as as $a){
+						
+						if(!isset($a["attributes"]["href"])){ continue; }
+						
+						$href1 =
+							$this->fuckhtml
+							->getTextContent(
+								$a["attributes"]["href"]
+							);
+						
+						$href = $this->convert_goto_to_resolver($href1);
+						
+						if($href1 !== $href){
+							
+							$dmca_counter++;
+							
+							$dmca[] = [
+								"type" => "link",
+								"url" => $href,
+								"value" => "Complaint #" . $dmca_counter
+							];
+							
+							$dmca[] = [
+								"type" => "text",
+								"value" => ", "
+							];
+						}
+					}
+				}
+			}
+			
+			// add notices to response
+			if($local_laws){
+				
+				$out["answer"][] = [
+					"title" => "Missing results notice",
+					"description" => [
+						[
+							"type" => "text",
+							"value" => "Google removed results based on the proxy or instance's local laws"
+						]
+					],
+					"url" => null,
+					"thumb" => null,
+					"table" => [],
+					"sublink" => []
+				];
+			}
+			
+			if(count($dmca) !== 0){
+				
+				array_pop($dmca);
+				
+				$out["answer"][] = [
+					"title" => "Missing results notice",
+					"description" => array_merge([
+						[
+							"type" => "text",
+							"value" => "Google removed results from this page, but you can get them anyways by consulting these takedown notices: "
+						]
+					], $dmca),
+					"url" => null,
+					"thumb" => null,
+					"table" => [],
+					"sublink" => []
+				];
+			}
+		}
+		
+		if($rso === null){
 			
 			throw new Exception("Failed to grep search div");
 		}
 		
+		$this->fuckhtml->load($rso);
+		
+		// get result containers
+		
+		$results =
+			$this->fuckhtml
+			->getElementsByAttributeName(
+				"data-hveid",
+				"div"
+			);
+		
+		$skip_next = false;
+		
+		foreach($results as $result){
+			
+			if($skip_next){
+				
+				$skip_next = false;
+				continue;
+			}
+			
+			$this->fuckhtml->load($result);
+			
+			$nipple_probe =
+				$this->fuckhtml
+				->getElementsByAttributeName(
+					"jsslot",
+					"div"
+				);
+			
+			if(count($nipple_probe) === 0){
+				
+				// dont match if it doesnt contain the data nipple
+				continue;
+			}
+			
+			$title =
+				$this->fuckhtml
+				->getElementsByTagName(
+					"h3"
+				);
+			
+			if(count($title) === 0){
+				
+				// not a result, but might be a video container
+				// so lets probe for that
+				
+				$videos =
+					$this->fuckhtml
+					->getElementsByAttributeName(
+						"data-tpvid",
+						"div"
+					);
+				
+				foreach($videos as $video){
+					
+					$this->fuckhtml->load($video);
+					
+					$url = null;
+					$cucked = null;
+					
+					// get url
+					if(isset($video["attributes"]["data-curl"])){
+						
+						$url = $video["attributes"]["data-curl"];
+					}elseif(isset($video["attributes"]["data-vid"])){
+						
+						$url = "https://www.youtube.com/watch?v=" . $video["attributes"]["data-vid"];
+					}else{
+						
+						// get cucked
+						$url =
+							$this->fuckhtml
+							->getElementsByTagName("a");
+						
+						if(count($url) === 0){
+							
+							// give up
+							continue;
+						}
+						
+						$cucked = "https://www.youtube.com/watch?v=";
+						
+						$url =
+							$this->convert_goto_to_resolver(
+								$this->fuckhtml
+								->getTextContent(
+									$url["attributes"]["href"]
+								)
+							);
+					}
+					
+					// get title
+					$title =
+						$this->fuckhtml
+						->getElementsByClassName(
+							$this->getstyle([
+								"-webkit-box-orient" => "vertical",
+								"-webkit-line-clamp" => "2",
+								"display" => "-webkit-box",
+								"overflow" => "hidden",
+								"white-space" => "unset"
+							]),
+							"span"
+						);
+					
+					if(count($title) !== 0){
+						
+						$title =
+							$this->fuckhtml
+							->getTextContent(
+								$title[0]
+							);
+					}else{
+						
+						$title = null;
+					}
+					
+					// get description
+					$description =
+						$this->fuckhtml
+						->getElementsByTagName(
+							"srpx-bugfix"
+						);
+					
+					if(count($description) !== 0){
+						
+						$description =
+							$this->fuckhtml
+							->getTextContent(
+								$description[0]
+							);
+					}else{
+						
+						$description = null;
+					}
+					
+					$thumb = false;
+						
+					$images =
+						$this->fuckhtml
+						->getElementsByAttributeName(
+							"id",
+							"img"
+						);
+					
+					foreach($images as $image){
+						
+						// dimg_PIsga5DSKvWihbIPzp6FwQY_9
+						if(
+							preg_match(
+								'/^dimg_/',
+								$image["attributes"]["id"]
+							) === 1
+						){
+							
+							$i = $this->getdimg($image["attributes"]["id"]);
+							
+							if($i !== null){
+								
+								$thumb = $i;
+							}
+							break;
+						}
+					}
+					
+					// get duration
+					$durations =
+						$this->fuckhtml
+						->getElementsByAttributeName(
+							"aria-label",
+							"div"
+						);
+					
+					$duration = null;
+					
+					foreach($durations as $dr){
+						
+						if(
+							preg_match(
+								'/[0-9]+:[0-9]+$/',
+								$dr["attributes"]["aria-label"],
+								$match
+							)
+						){
+							
+							$duration = $this->hms2int($match[0]);
+						}
+					}
+					
+					$out["video"][] = [
+						"title" => $this->titledots($title),
+						"description" => $description,
+						"date" => null,
+						"duration" => $duration,
+						"views" => null,
+						"thumb" =>
+							$thumb !== false ?
+							[
+								"ratio" => "16:9",
+								"url" => $this->unshiturl($thumb)
+							] :
+							[
+								"ratio" => null,
+								"url" => null
+							],
+						"cucked" => $cucked,
+						"url" => $url
+					];
+				}
+				continue;
+			}
+			
+			$title =
+				$this->fuckhtml
+				->getTextContent(
+					$title[0]
+				);
+			
+			// check if its the fucking AI mode bullshit again
+			if($title == "AI Mode replied:"){
+				
+				// FUCKING IGNORE
+				continue;
+			}
+			
+			$url =
+				$this->fuckhtml
+				->getElementsByTagName(
+					"a"
+				);
+			
+			if(count($url) === 0){
+				
+				// should not happen
+				continue;
+			}
+			
+			$url =
+				$this->fuckhtml
+				->getTextContent(
+					$url[0]["attributes"]["href"]
+				);
+			
+			// detect AI mode
+			// /search?sca_esv=c861f42cd8044e84&sxsrf=AKL5yDj20P7VTlap9eI1Ca6Kkqz-P42QQQ:1797300819957&q=higurashi&udm=2&source=univ&sa=X&ved=2ahUKEwjt9bWnq9SYAxUM4ckDHUMbF64QnN8JKAZ6BAgeEAk
+			if(
+				preg_match(
+					'/^\/search/',
+					$url
+				) >= 1
+			){
+				
+				// skip ai shit
+				continue;
+			}
+			
+			$description =
+				$this->fuckhtml
+				->getElementsByAttributeName(
+					"data-sncf",
+					"div"
+				);
+			
+			if(count($description) === 0){
+				
+				$style =
+					$this->getstyle([
+						"-webkit-box-orient" => "vertical",
+						"display" => "-webkit-box",
+						"-webkit-line-clamp" => "2",
+						"overflow" => "hidden",
+						"word-break" => "break-word"
+					]);
+				
+				if($style !== false){
+					// try to get the video description
+					$description =
+						$this->fuckhtml
+						->getElementsByClassName(
+							$style,
+							"div"
+						);
+				}
+				
+				if(count($description) === 0){
+					
+					// get description from div with master sublinks
+					$description =
+						$this->fuckhtml
+						->getElementsByClassName(
+							$this->getstyle([
+								"max-width" => "48em",
+								"color" => "#4d5156",
+								"line-height" => "1.58"
+							]),
+							"div"
+						);
+				}
+			}
+			
+			if(count($description) !== 0){
+				
+				$description =
+					$this->fuckhtml
+					->getTextContent(
+						$description[0]
+					);
+			}else{
+				
+				$description = null;
+			}
+			
+			$date = null;
+			$table = [];
+			
+			// get cucked url
+			$cuckurl =
+				$this->fuckhtml
+				->getElementsByAttributeValue(
+					"role",
+					"text",
+					"cite"
+				);
+			
+			if(count($cuckurl) !== 0){
+				
+				$cuckurl =
+					$this->fuckhtml
+					->getTextContent(
+						$cuckurl[0]
+					);
+			}else{
+				
+				$cuckurl = null;
+			}
+			
+			if(
+				preg_match(
+					'/^http/',
+					$cuckurl
+				) >= 1
+			){
+				
+				// url detected
+				$cuckurl =
+					preg_replace(
+						'/\s*›\s*/',
+						"/",
+						$cuckurl
+					);
+			}else{
+				
+				// get the shitty table elements from the super cucked url
+				
+				$texts =
+					explode(
+						" · ",
+						$this->fuckhtml
+						->getTextContent($cuckurl)
+					);
+				
+				foreach($texts as $text){
+					
+					$text = trim($text);
+					
+						preg_match(
+							'/([0-9+kmb,.]+) +(likes?|views?|comments?|followers?|subscribers?|(?:hours?|days?|months?|years?) +ago)/i',
+							$text,
+							$probe
+						);
+					
+					if(isset($probe[1])){
+						
+						// is it date?
+						if(
+							preg_match(
+								'/ago$/i',
+								$text
+							)
+						){
+							
+							$time = strtotime($text);
+							
+							if($time !== false){ $date = $time; }
+							continue;
+						}
+						
+						// table elements
+						$table[ucfirst($probe[2])] = trim($probe[1]);
+					}
+				}
+				
+				// lets create some make believe URL with the data we have
+				// i dont know why there are so many variations of these
+				$s =
+					$this->getstyle([
+						"color" => "var(" . $this->getcolorvar("#16171a") . ")",
+						"font-size" => "var(--zng88)",
+						"display" => "block",
+						"line-height" => "20px",
+						"white-space" => "nowrap",
+						"overflow-x" => "hidden",
+						"text-overflow" => "ellipsis",
+						"width" => "auto",
+						"font-family" => "google sans,sans-serif"
+					]);
+				
+				if($s === false){
+					
+					$s =
+						$this->getstyle([
+							"color" => "#171717",
+							"font-size" => "15px",
+							"display" => "block",
+							"line-height" => "20px",
+							"white-space" => "nowrap",
+							"overflow-x" => "hidden",
+							"text-overflow" => "ellipsis",
+							"width" => "auto",
+							"font-family" => "google sans,sans-serif"
+						]);
+				}
+				
+				if($s === false){
+					
+					$s =
+						$this->getstyle([
+							"color" => "var(" . $this->getcolorvar("#16171a") . ")",
+							"font-size" => "13px",
+							"display" => "block",
+							"line-height" => "20px",
+							"white-space" => "nowrap",
+							"overflow-x" => "hidden",
+							"text-overflow" => "ellipsis",
+							"width" => "auto",
+							"font-family" => "google sans,sans-serif"
+						]);
+				}
+				
+				$website_name =
+					$this->fuckhtml
+					->getElementsByClassName(
+						$s,
+						"span"
+					);
+				
+				if(count($website_name) !== 0){
+					
+					$website_name =
+						html_entity_decode(
+							$website_name[0]["innerHTML"]
+						);
+					
+					$website_name = explode("·", $website_name, 2);
+					
+					// replacing spaces should take care of "stack overflow"
+					$website_domain =
+						str_replace(
+							" ",
+							"",
+							trim(
+								strtolower(
+									$website_name[0]
+								),
+								" \t\n\r\0\x0B\xC2\xA0"
+							)
+						);
+					
+					// @todo find more TLDs, but i think theres just twitch thats weird
+					switch($website_domain){
+						
+						case "twitch": $website_domain = "twitch.tv"; break;
+						default: $website_domain = "{$website_domain}.com";
+					}
+					
+					$cuckurl = "https://" . $website_domain;
+					
+					if(isset($website_name[1])){
+						
+						$cuckurl .= "/" . trim($website_name[1], " \t\n\r\0\x0B\xC2\xA0");
+					}
+				}
+			}
+			
+			// get thumbnail
+			$thumb = [
+				"ratio" => null,
+				"url" => null
+			];
+			
+			$images =
+				$this->fuckhtml
+				->getElementsByAttributeName(
+					"id",
+					"img"
+				);
+			
+			foreach($images as $image){
+				
+				// dimg_PIsga5DSKvWihbIPzp6FwQY_9
+				if(
+					preg_match(
+						'/^dimg_/',
+						$image["attributes"]["id"]
+					) === 1
+				){
+					
+					$i = $this->getdimg($image["attributes"]["id"]);
+					
+					if($i !== null){
+						
+						$thumb = [
+							"ratio" => "1:1",
+							"url" => $i
+						];
+					}
+					break;
+				}
+			}
+			
+			// get master table
+			$master_probe =
+				$this->fuckhtml
+				->getElementsByTagName("h2");
+			
+			foreach($master_probe as $probe){
+				
+				$probe =
+					$this->fuckhtml
+					->getTextContent(
+						$probe
+					);
+				
+				if(str_contains(strtolower($probe), "web result with site links")){
+					
+					$skip_next = true;
+					break;
+				}
+			}
+			
+			// get sublinks
+			$sublinks = [];
+			
+			if($skip_next){
+				
+				// parse table within
+				$table_elem =
+					$this->fuckhtml
+					->getElementsByTagName(
+						"table"
+					);
+				
+				if(count($table_elem) !== 0){
+					
+					$this->fuckhtml->load($table_elem[0]);
+					
+					$trs =
+						$this->fuckhtml
+						->getElementsByTagName(
+							"tr"
+						);
+					
+					foreach($trs as $tr){
+						
+						$this->fuckhtml->load($tr);
+						
+						$as =
+							$this->fuckhtml
+							->getElementsByTagName("a");
+						
+						if(count($as) === 0){
+							
+							// should not happen
+							continue;
+						}
+						
+						$a =
+							$this->convert_goto_to_resolver(
+								$this->fuckhtml
+								->getTextContent(
+									$as[0]["attributes"]["href"]
+								)
+							);
+						
+						$t =
+							$this->titledots(
+								$this->fuckhtml
+								->getTextContent(
+									$as[0]
+								)
+							);
+						
+						$divs =
+							$this->fuckhtml
+							->getElementsByTagName("div");
+						
+						if(count($divs) !== 0){
+							
+							$d =
+								$this->titledots(
+									$this->fuckhtml
+									->getTextContent(
+										$div[0]
+									)
+								);
+						}else{
+							
+							$d = "";
+						}
+						
+						if(
+							preg_match(
+								'/^\/search/',
+								$a
+							) !== 0
+						){
+							
+							continue;
+						}
+						
+						$sublinks[] = [
+							"title" => $t,
+							"description" => $d,
+							"url" => $a,
+							"date" => null
+						];
+					}
+				}
+				
+				// reset
+				$this->fuckhtml->load($result);
+			}
+			
+			$list =
+				$this->fuckhtml
+				->getElementsByAttributeValue(
+					"role",
+					"list",
+					"div"
+				);
+			
+			if(count($list) !== 0){
+				
+				$this->fuckhtml->load($list[0]);
+				
+				$links =
+					$this->fuckhtml
+					->getElementsByTagName("a");
+				
+				foreach($links as $link){
+					
+					$sublinks[] = [
+						"title" =>
+							$this->fuckhtml
+							->getTextContent(
+								$link
+							),
+						"description" => null,
+						"url" =>
+							$this->convert_goto_to_resolver(
+								$this->fuckhtml
+								->getTextContent(
+									$link["attributes"]["href"]
+								)
+							),
+						"date" => null
+					];
+				}
+			}
+			
+			// extract date from description
+			if($date === null){
+				$date_probe =
+					explode(
+						" — ",
+						$description,
+						2
+					);
+				
+				if(count($date_probe) === 2){
+					
+					$time = strtotime($date_probe[0]);
+					
+					if($time !== false){
+						
+						$description = $date_probe[1];
+						$date = $time;
+					}
+				}
+			}
+			
+			$out["web"][] = [
+				"title" =>
+					$this->titledots(
+						$title
+					),
+				"description" =>
+					$this->titledots(
+						preg_replace(
+							'/Read more$/',
+							"",
+							$description
+						)
+					),
+				"url" => $this->convert_goto_to_resolver($url),
+				"cuckurl" => $cuckurl,
+				"date" => $date,
+				"type" => "web",
+				"thumb" => $thumb,
+				"sublink" => $sublinks,
+				"table" => $table
+			];
+		}
+		
+		/*
 		// get encoded links
 		$encoded_links =
 			explode(
@@ -1380,7 +2346,7 @@ class google{
 					// https://www.sleepfoundation.org › ... › ASMR for Sleep
 					$cuckurl =
 						preg_replace(
-							'/ *› */',
+							'/ ?› ?/',
 							"/",
 							$cite_conv
 						);
@@ -1643,6 +2609,19 @@ class google{
 		
 		// no longer possible
 		//$this->resolve_gotos($out);
+		*/
+		
+		// dedup videos
+		$seen = [];
+		
+		$out["video"] = array_filter($out["video"], function($item) use (&$seen){
+			if(isset($seen[$item["url"]])){
+				return false;
+			}
+		
+			$seen[$item["url"]] = true;
+			return true;
+		});
 		
 		return $out;
 	}
