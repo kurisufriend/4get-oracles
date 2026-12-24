@@ -223,7 +223,7 @@ class coccoc{
 		return $html;
 	}
 	
-	private function redirect_add_url($url){
+	private function redirect_add_url($url, $proxy){
 		
 		// https://coccoc.com/composer/goto?url=0AWtXcuK-mJVvFl8Qhny9LZdMOyEd08nFmTtpg82bmuqtp8p8G_OnTebNhPtNyIXMGQ1TZZ-ADMz0QEiFJhsTLIFkkPDXnJjHo3kqsobmyntiOhFag-2aqTs
 		
@@ -269,7 +269,7 @@ class coccoc{
 		// funny
 		curl_setopt($curlproc, CURLOPT_HEADER, true);
 		
-		//$this->backend->assign_proxy($curlproc, $proxy);
+		$this->backend->assign_proxy($curlproc, $proxy);
 		
 		curl_multi_add_handle($this->proc, $curlproc);
 		$this->handles[] = [
@@ -593,7 +593,7 @@ class coccoc{
 								)
 							),
 						"date" => null,
-						"url" => $this->redirect_add_url($sub["url"])
+						"url" => $this->redirect_add_url($sub["url"], $proxy)
 					];
 				}
 			}
@@ -660,7 +660,7 @@ class coccoc{
 							$result["content"]
 						)
 					),
-				"url" => $this->redirect_add_url($result["url"]),
+				"url" => $this->redirect_add_url($result["url"], $proxy),
 				"date" => $date,
 				"type" => "web",
 				"thumb" => $thumb,
@@ -925,7 +925,7 @@ class coccoc{
 						(int)$video["rich"]["data"]["duration"] : null,
 				"views" => null,
 				"thumb" => $thumb,
-				"url" => $this->redirect_add_url($video["url"])
+				"url" => $this->redirect_add_url($video["url"], $proxy)
 			];
 		}
 		
