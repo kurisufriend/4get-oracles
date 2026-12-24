@@ -919,7 +919,7 @@ class google{
 			//
 			
 			$params = [
-				"q" => $get["s"],
+				"q" => $search,
 				"hl" => "en",
 				//"udm" => 14
 			];
@@ -1105,6 +1105,50 @@ class google{
 			
 			// reset
 			$this->fuckhtml->load($html);
+		}
+		
+		// get special probe for if there are no good results
+		$topstuff =
+			$this->fuckhtml
+			->getElementById(
+				"topstuff",
+				$div
+			);
+		
+		if($topstuff !== null){
+			
+			$topstuff_text =
+				$this->fuckhtml
+				->getTextContent(
+					$topstuff
+				);
+			
+			if(stripos($topstuff_text, "No results found for") !== false){
+				
+				$this->fuckhtml->load($topstuff);
+				
+				$a =
+					$this->fuckhtml
+					->getElementsByTagName(
+						"a"
+					);
+				
+				if(count($a) !== 0){
+					
+					$out["spelling"] = [
+						"type" => "including",
+						"using" =>
+							$this->fuckhtml
+							->getTextContent(
+								$a[0]
+							),
+						"correction" => $get["s"]
+					];
+				}
+				
+				// reset
+				$this->fuckhtml->load($html);
+			}
 		}
 		
 		//
@@ -1397,6 +1441,17 @@ class google{
 							"span"
 						);
 					
+					if(count($title) === 0){
+						
+						$title =
+							$this->fuckhtml
+							->getElementsByAttributeValue(
+								"role",
+								"heading",
+								"div"
+							);
+					}
+					
 					if(count($title) !== 0){
 						
 						$title =
@@ -1685,64 +1740,53 @@ class google{
 				}
 				
 				// lets create some make believe URL with the data we have
-				// i dont know why there are so many variations of these
-				$s =
-					$this->getstyle([
-						"color" => "var(" . $this->getcolorvar("#16171a") . ")",
-						"font-size" => "var(--zng88)",
-						"display" => "block",
-						"line-height" => "20px",
-						"white-space" => "nowrap",
-						"overflow-x" => "hidden",
-						"text-overflow" => "ellipsis",
-						"width" => "auto",
-						"font-family" => "google sans,sans-serif"
-					]);
-				
-				if($s === false){
-					
-					$s =
-						$this->getstyle([
-							"color" => "#171717",
-							"font-size" => "15px",
-							"display" => "block",
-							"line-height" => "20px",
-							"white-space" => "nowrap",
-							"overflow-x" => "hidden",
-							"text-overflow" => "ellipsis",
-							"width" => "auto",
-							"font-family" => "google sans,sans-serif"
-						]);
-				}
-				
-				if($s === false){
-					
-					$s =
-						$this->getstyle([
-							"color" => "var(" . $this->getcolorvar("#16171a") . ")",
-							"font-size" => "13px",
-							"display" => "block",
-							"line-height" => "20px",
-							"white-space" => "nowrap",
-							"overflow-x" => "hidden",
-							"text-overflow" => "ellipsis",
-							"width" => "auto",
-							"font-family" => "google sans,sans-serif"
-						]);
-				}
-				
-				$website_name =
+				$spans =
 					$this->fuckhtml
-					->getElementsByClassName(
-						$s,
+					->getElementsByTagName(
 						"span"
 					);
 				
-				if(count($website_name) !== 0){
+				$website_name = null;
+				
+				// find span we want based on rules
+				
+				foreach($spans as $s){
+					
+					if(
+						count($s["attributes"]) !== 1 ||
+						!isset($s["attributes"]["class"]) ||
+						strlen($s["attributes"]["class"]) !== 6
+					){
+						
+						continue;
+					}
+					
+					$this->fuckhtml->load($s);
+					
+					if(
+						count(
+							$this->fuckhtml
+							->getElementsByTagName(
+								"img"
+							)
+						) !== 0
+					){
+						
+						continue;
+					}
+					
+					// reset
+					$this->fuckhtml->load($result);
+					
+					$website_name = $s;
+					break;
+				}
+				
+				if($website_name !== null){
 					
 					$website_name =
 						html_entity_decode(
-							$website_name[0]["innerHTML"]
+							$website_name["innerHTML"]
 						);
 					
 					$website_name = explode("·", $website_name, 2);
@@ -4351,15 +4395,35 @@ class google{
 				"title"
 			);
 		
+		if(count($title) !== 0){
+			
+			$title =
+				$this->fuckhtml
+				->getTextContent(
+					$title[0]
+				);
+			
+			if($title == "Google Search"){
+				
+				throw new Exception("Google returned a JS challenge");
+			}
+		}
+		
+		$h1 =
+			$this->fuckhtml
+			->getElementsByTagName(
+				"h1"
+			);
+		
 		if(
-			count($title) !== 0 &&
+			count($h1) !== 0 &&
 			$this->fuckhtml
 			->getTextContent(
-				$title[0]
-			) == "Google Search"
+				$h1[0]
+			) == "Sign in to continue"
 		){
 			
-			throw new Exception("Google returned a JS challenge");
+			throw new Exception("Google returned a loginwall");
 		}
 		
 		// bypass soft captcha
@@ -4374,12 +4438,8 @@ class google{
 		foreach($scripts as $sc){
 			
 			if(
-				str_contains(
-					str_replace(" ", "", $this->fuckhtml->getloadedhtml()),
-					"setTimeout(function(){if(spinner){spinner.style.visibility='hidden';}"
-				) &&
 				preg_match(
-					'/var eid ?= ?\'([^\']*)\'/',
+					'/var eid ?= ?\'([^\']*)\';var button_id/',
 					$sc["innerHTML"],
 					$matches
 				)
