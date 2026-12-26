@@ -626,11 +626,15 @@ class google{
 		
 		curl_setopt($curlproc, CURLOPT_ENCODING, ""); // default encoding
 		curl_setopt($curlproc, CURLOPT_HTTPHEADER,
-			["Accept: */*",
+			["User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Thunderbird/153.9.0",
+			"Accept: application/atom+xml,application/rss+xml;q=0.9,application/rdf+xml;q=0.8,application/xml;q=0.7,text/xml;q=0.7,*/*;q=0.1",
 			"Accept-Language: en-US,en;q=0.9",
+			"Accept-Encoding: gzip, deflate, br, zstd",
+			"If-Modified-Since: Sat, 01 Jan 2000 00:00:00 GMT",
 			"Connection: keep-alive",
-			"Accept-Encoding: gzip, deflate",
-			"User-Agent: NetNewsWire (RSS Reader; https://netnewswire.com/)"]
+			"Priority: u=0",
+			"Pragma: no-cache",
+			"Cache-Control: no-cache"]
 		);
 		
 		curl_setopt($curlproc, CURLOPT_RETURNTRANSFER, true);
@@ -639,7 +643,7 @@ class google{
 		curl_setopt($curlproc, CURLOPT_CONNECTTIMEOUT, 30);
 		curl_setopt($curlproc, CURLOPT_TIMEOUT, 30);
 		
-		curl_setopt($curlproc, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+		curl_setopt($curlproc, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2);
 		
 		$this->backend->assign_proxy($curlproc, $proxy, true);
 		
@@ -3251,11 +3255,21 @@ class google{
 			
 			//$html = file_get_contents("scraper/google.html");
 			
-			$html = $this->get_rss(
-				$proxy,
-				"https://news.google.com/rss/search",
-				$params
-			);
+			try{
+				$html = $this->get_rss(
+					$proxy,
+					"https://news.google.com/rss/search",
+					$params
+				);
+			}catch(Exception $error){
+				
+				throw new Exception("Failed to fetch feed");
+			}
+		}
+		
+		if(strlen($html) === 0){
+			
+			throw new Exception("Google returned an empty feed");
 		}
 		
 		$out = [
