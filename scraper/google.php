@@ -1461,7 +1461,7 @@ class google{
 							);
 					}else{
 						
-						$title = null;
+						continue;
 					}
 					
 					// get description
@@ -1554,6 +1554,166 @@ class google{
 							],
 						"cucked" => $cucked,
 						"url" => $url
+					];
+				}
+				
+				// probe for news container
+				if(isset($result["attributes"]["data-news-cluster-id"])){
+					
+					$ims =
+						$this->fuckhtml
+						->getElementsByTagName("img");
+					
+					$thumb = [
+						"ratio" => null,
+						"url" => null
+					];
+					
+					$title =
+						$this->fuckhtml
+						->getElementsByAttributeValue(
+							"role",
+							"heading",
+							"div"
+						);
+					
+					if(count($title) === 0){
+						
+						continue;
+					}
+					
+					$url =
+						$this->fuckhtml
+						->getElementsByTagName("a");
+					
+					if(count($url) === 0){
+						
+						continue;
+					}
+					
+					foreach($ims as $im){
+						
+						if(
+							isset($im["attributes"]["style"]) &&
+							str_contains($im["attributes"]["style"], "height:")
+						){
+							
+							// found favicon
+							continue;
+						}
+						
+						if(isset($im["attributes"]["id"])){
+							
+							$thumb = [
+								"ratio" => "1:1",
+								"url" => $this->getdimg($im["attributes"]["id"])
+							];
+							break;
+						}
+					}
+					
+					// get date
+					$date = null;
+					
+					$date_probe =
+						$this->fuckhtml
+						->getElementsByAttributeName(
+							"data-ts",
+							"span"
+						);
+					
+					if(count($date_probe) !== 0){
+						
+						$date =
+							strtotime(
+								$this->fuckhtml
+								->getTextContent(
+									$date_probe[0]["innerHTML"]
+								)
+							);
+						
+						if($date === false){
+							
+							$date = null;
+						}
+					}
+					
+					$description = null;
+					$cuckurl = null;
+					
+					// get data nipple
+					$nipple_probe =
+						$this->fuckhtml
+						->getElementsByAttributeName(
+							"jsslot",
+							"div"
+						);
+					
+					$protobuf_key = null;
+					
+					foreach($nipple_probe as $probe){
+						
+						if(isset($probe["attributes"]["jsdata"])){
+							
+							// l7Bhpb;_;ezAva-TkD72A5OMPq--1qAs18
+							
+							$protobuf_key = explode(";", $probe["attributes"]["jsdata"]);
+							$protobuf_key = $protobuf_key[count($protobuf_key) - 1];
+						}
+					}
+					
+					if($protobuf_key !== null){
+						
+						$ht =
+							preg_split(
+								'/"' . preg_quote($protobuf_key) . '":/',
+								$html
+							);
+						
+						if(count($ht) !== 0){
+							
+							$protobuf =
+								json_decode(
+									$this->fuckhtml
+									->extract_json(
+										$ht[1]
+									),
+									true
+								);
+							
+							$description =
+								$this->titledots(
+									$protobuf[31][1]
+								);
+							
+							$cuckurl_probe = parse_url($protobuf[31][3]);
+							
+							if(isset($cuckurl_probe["query"])){
+								
+								parse_str($cuckurl_probe["query"], $cuckurl_probe);
+								
+								if(isset($cuckurl_probe["url"])){
+									
+									$cuckurl = $cuckurl_probe["url"] . "/...";
+								}
+							}
+						}
+					}
+					
+					$out["news"][] = [
+						"title" =>
+							$this->fuckhtml
+							->getTextContent(
+								$title[0]
+							),
+						"description" => $description,
+						"date" => $date,
+						"thumb" => $thumb,
+						"cuckurl" => $cuckurl,
+						"url" =>
+							$this->convert_goto_to_resolver(
+								$url[0]["attributes"]["href"]
+							)
 					];
 				}
 				continue;
@@ -1683,6 +1843,46 @@ class google{
 				$cuckurl = null;
 			}
 			
+			// get the shitty table elements from the super cucked url
+			
+			$texts =
+				explode(
+					" · ",
+					$this->fuckhtml
+					->getTextContent($cuckurl)
+				);
+			
+			foreach($texts as $text){
+				
+				$text = trim($text);
+				
+					preg_match(
+						'/([0-9+kmb,.]+) +(likes?|views?|comments?|followers?|subscribers?|(?:hours?|days?|months?|years?) +ago)/i',
+						$text,
+						$probe
+					);
+				
+				if(isset($probe[1])){
+					
+					// is it date?
+					if(
+						preg_match(
+							'/ago$/i',
+							$text
+						)
+					){
+						
+						$time = strtotime($text);
+						
+						if($time !== false){ $date = $time; }
+						continue;
+					}
+					
+					// table elements
+					$table[ucfirst($probe[2])] = trim($probe[1]);
+				}
+			}
+			
 			if(
 				preg_match(
 					'/^http/',
@@ -1695,49 +1895,9 @@ class google{
 					preg_replace(
 						'/\s*›\s*/',
 						"/",
-						$cuckurl
+						$texts[0]
 					);
 			}else{
-				
-				// get the shitty table elements from the super cucked url
-				
-				$texts =
-					explode(
-						" · ",
-						$this->fuckhtml
-						->getTextContent($cuckurl)
-					);
-				
-				foreach($texts as $text){
-					
-					$text = trim($text);
-					
-						preg_match(
-							'/([0-9+kmb,.]+) +(likes?|views?|comments?|followers?|subscribers?|(?:hours?|days?|months?|years?) +ago)/i',
-							$text,
-							$probe
-						);
-					
-					if(isset($probe[1])){
-						
-						// is it date?
-						if(
-							preg_match(
-								'/ago$/i',
-								$text
-							)
-						){
-							
-							$time = strtotime($text);
-							
-							if($time !== false){ $date = $time; }
-							continue;
-						}
-						
-						// table elements
-						$table[ucfirst($probe[2])] = trim($probe[1]);
-					}
-				}
 				
 				// lets create some make believe URL with the data we have
 				$spans =
@@ -2049,611 +2209,6 @@ class google{
 				"table" => $table
 			];
 		}
-		
-		/*
-		// get encoded links
-		$encoded_links =
-			explode(
-				"function(){var m={",
-				$html,
-				2
-			);
-		
-		if(count($encoded_links) === 2){
-			
-			$encoded_links =
-				json_decode(
-					$this->fuckhtml
-					->extract_json(
-						"{" . $encoded_links[1]
-					),
-					true
-				);
-		}else{
-			
-			$encoded_links = [];
-		}
-		
-		// get the "did you mean" bullshit
-		$taw =
-			$this->fuckhtml
-			->getElementById("taw");
-		
-		if($taw !== null){
-			$this->fuckhtml->load($taw);
-			
-			$as =
-				$this->fuckhtml
-				->getElementsByTagName("a");
-			
-			$links = [];
-			
-			foreach($as as $a){
-				
-				$href =
-					$this->fuckhtml
-					->getTextContent(
-						$a["attributes"]["href"]
-					);
-				
-				if(preg_match('/^\/search\?/', $href)){
-					
-					$links[] =
-						$this->fuckhtml
-						->getTextContent(
-							$a
-						);
-				}
-			}
-			
-			switch(count($links)){
-				
-				case 1:
-					$out["spelling"] = [
-						"type" => "including",
-						"using" => $params["q"],
-						"correction" => $links[0]
-					];
-					break;
-				
-				case 2:
-					$out["spelling"] = [
-						"type" => "including",
-						"using" => $links[0],
-						"correction" => $links[1]
-					];
-					break;
-			}
-			
-			// reset
-			$this->fuckhtml->load($html);
-		}
-			
-		$bottom =
-			$this->fuckhtml
-			->getElementById("botstuff");
-		
-		if($bottom !== null){
-			
-			$this->fuckhtml->load($bottom);
-						
-			// get next page thingy
-			$npt =
-				$this->fuckhtml
-				->getElementById(
-					"pnnext"
-				);
-			
-			if($npt !== false){
-				
-				$out["npt"] =
-					$this->backend->store(
-						json_encode([
-							"u" =>
-								$this->fuckhtml
-								->getTextContent(
-									$npt["attributes"]["href"]
-								),
-							"c" => $container
-						]),
-						"web",
-						$proxy
-					);
-			}
-			
-			// get lumendatabase notices
-			$notices = [];
-			$as =
-				$this->fuckhtml
-				->getElementsByTagName("a");
-			
-			$illegal = false;
-			
-			foreach($as as $a){
-				
-				if(!isset($a["attributes"]["href"])){ continue; }
-				
-				$link =
-					$this->fuckhtml
-					->getTextContent(
-						$a["attributes"]["href"]
-					);
-				
-				$link_text =
-					strtolower(
-						$this->fuckhtml
-						->getTextContent($a)
-					);
-				
-				if(
-					str_contains(
-						$link_text,
-						"complaint"
-					) ||
-					str_contains(
-						$link_text,
-						"request"
-					)
-				){
-					
-					if(
-						str_contains(
-							$link_text,
-							"read more about the request"
-						)
-					){
-						
-						$illegal = true;
-					}
-					
-					// sometimes the link is an encrypted redirect, handle redirection securely
-					$notices[] = $this->convert_goto_to_resolver($link);
-				}
-			}
-			
-			// push notices to dom
-			if(count($notices) !== 0){
-				
-				$notices_dom = [];
-				
-				$i = 0;
-				$c = count($notices);
-				
-				if($illegal === false){
-					
-					$notices_dom = [
-						[
-							"type" => "text",
-							"value" => "Google removed results from this page, but you can get them anyways by consulting these takedown notices: "
-						]
-					];
-				}else{
-					
-					$notices_dom = [
-						[
-							"type" => "text",
-							"value" => "Google removed results from this page because they were illegal. You can view the takedown requests here: "
-						]
-					];
-				}
-				
-				foreach($notices as $n){
-					
-					$i++;
-					
-					$notices_dom[] = [
-						"type" => "link",
-						"value" => "Notice #{$i}",
-						"url" => $n
-					];
-					
-					if($i !== count($notices)){
-						
-						$notices_dom[] = [
-							"type" => "text",
-							"value" => ", "
-						];
-					}
-				}
-				
-				$out["answer"][] = [
-					"title" => "LumenDB notices",
-					"description" => $notices_dom,
-					"url" => null,
-					"thumb" => null,
-					"table" => [],
-					"sublink" => []
-				];
-			}
-		}
-		
-		$this->fuckhtml->load($content);
-		
-		// get search results
-		$results =
-			$this->fuckhtml
-			->getElementsByAttributeName(
-				"data-rpos",
-				"div"
-			);
-		
-		foreach($results as $result){
-			
-			$this->fuckhtml->load($result);
-			
-			// get title
-			$title =
-				$this->fuckhtml
-				->getElementsByTagName("h3");
-			
-			if(count($title) === 0){
-				
-				// should not happen
-				continue;
-			}
-			
-			$title =
-				$this->titledots(
-					$this->fuckhtml
-					->getTextContent(
-						$title[0]
-					)
-				);
-			
-			$url =
-				$this->fuckhtml
-				->getElementsByTagName(
-					"a"
-				);
-			
-			if(
-				count($url) === 0 ||
-				!isset($url[0]["attributes"]["href"])
-			){
-				
-				continue;
-			}
-			
-			$url =
-				$this->fuckhtml
-				->getTextContent(
-					$url[0]["attributes"]["href"]
-				);
-			
-			if(
-				preg_match(
-					'/^\/goto\?url/',
-					$url
-				)
-			){
-				
-				// encrypted url detected
-				// get reference div
-				$refdivs =
-					$this->fuckhtml
-					->getElementsByAttributeName(
-						"id",
-						"div"
-					);
-				
-				foreach($refdivs as $r){
-					
-					if(
-						preg_match(
-							'/^atritem-/',
-							$r["attributes"]["id"]
-						) &&
-						isset($r["attributes"]["jsdata"])
-					){
-						
-						$ref = explode(";", $r["attributes"]["jsdata"]);
-						$ref = $ref[count($ref) - 1];
-						
-						if(isset($encoded_links[$ref][32][3][0])){
-							
-							$url = $encoded_links[$ref][32][3][0];
-						}
-						break;
-					}
-				}
-			}
-			
-			// get citation text. contains table elements
-			$table = [];
-			$date = null;
-			
-			$cite =
-				$this->fuckhtml
-				->getElementsByTagName("cite");
-			
-			$cuckurl = null;
-			
-			if(isset($cite[0])){
-				
-				//
-				// get cucked URL
-				//
-				$cite_conv =
-					$this->fuckhtml
-					->getTextContent(
-						$cite[0]
-					);
-				
-				// is it a cucked URL?
-				if(
-					preg_match(
-						'/^http/',
-						$cite_conv
-					) !== 0
-				){
-					
-					// https://www.sleepfoundation.org › ... › ASMR for Sleep
-					$cuckurl =
-						preg_replace(
-							'/ ?› ?/',
-							"/",
-							$cite_conv
-						);
-				}
-				
-				$texts =
-					explode(
-						" · ",
-						$this->fuckhtml
-						->getTextContent($cite[0])
-					);
-				
-				foreach($texts as $text){
-					
-					$text = trim($text);
-					
-						preg_match(
-							'/([0-9+kmb,.]+) +(likes?|views?|comments?|followers?|subscribers?|(?:hours?|days?|months?|years?) +ago)/i',
-							$text,
-							$probe
-						);
-					
-					if(isset($probe[1])){
-						
-						// is it date?
-						if(
-							preg_match(
-								'/ago$/i',
-								$text
-							)
-						){
-							
-							$time = strtotime($text);
-							
-							if($time !== false){ $date = $time; }
-							continue;
-						}
-						
-						// table elements
-						$table[ucfirst($probe[2])] = trim($probe[1]);
-					}
-				}
-			}
-			
-			if($cuckurl === null){
-				
-				// failed to get a valid URL
-				// lets create some make believe URL
-				
-				$website_name =
-					$this->fuckhtml
-					->getElementsByClassName(
-						$this->getstyle([
-							"color" => "var(" . $this->getcolorvar("#16171a") . ")",
-							"font-size" => "var(--zng88)",
-							"display" => "block",
-							"line-height" => "20px",
-							"white-space" => "nowrap",
-							"overflow-x" => "hidden",
-							"text-overflow" => "ellipsis",
-							"width" => "auto",
-							"font-family" => "google sans,sans-serif"
-						]),
-						"span"
-					);
-				
-				if(count($website_name) !== 0){
-					
-					$website_name =
-						html_entity_decode(
-							$website_name[0]["innerHTML"]
-						);
-					
-					$website_name = explode("·", $website_name, 2);
-					
-					// replacing spaces should take care of "stack overflow"
-					$website_domain =
-						str_replace(
-							" ",
-							"",
-							trim(
-								strtolower(
-									$website_name[0]
-								),
-								" \t\n\r\0\x0B\xC2\xA0"
-							)
-						);
-					
-					// @todo find more TLDs, but i think theres just twitch thats weird
-					switch($website_domain){
-						
-						case "twitch": $website_domain = "twitch.tv"; break;
-						default: $website_domain = "{$website_domain}.com";
-					}
-					
-					$cuckurl = "https://" . $website_domain;
-					
-					if(isset($website_name[1])){
-						
-						$cuckurl .= "/" . trim($website_name[1], " \t\n\r\0\x0B\xC2\xA0");
-					}
-				}
-			}
-			
-			// get description/image wrapper
-			$desc_img_wrappers =
-				$this->fuckhtml
-				->getElementsByAttributeName(
-					"data-sncf",
-					"div"
-				);
-			
-			$description = null;
-			$thumb = [
-				"url" => null,
-				"ratio" => null
-			];
-			
-			foreach($desc_img_wrappers as $wrapper){
-				
-				$this->fuckhtml->load($wrapper);
-				
-				// probe for image
-				$image =
-					$this->fuckhtml
-					->getElementsByTagName(
-						"img"
-					);
-				
-				if(count($image) !== 0){
-					
-					// handle thumbnails
-					$i = null;
-					
-					if(isset($image[0]["attributes"]["id"])){
-						
-						$i = $this->getdimg($image[0]["attributes"]["id"]);
-					}
-					
-					if($i !== null){
-						
-						$thumb = [
-							"ratio" => "1:1",
-							"url" => $i
-						];
-					}
-				}else{
-					
-					if($description === null){
-						
-						// parse it as description
-						$description =
-							$this->titledots(
-								$this->fuckhtml
-								->getTextContent(
-									$wrapper
-								)
-							);
-					}else{
-						
-						// parse table elements
-						$ts =
-							explode(
-								" · ",
-								$this->fuckhtml
-								->getTextContent(
-									$wrapper
-								)
-							);
-						
-						foreach($ts as $t){
-							
-							$t = trim(html_entity_decode($t));
-							
-							// 5.0(590,004)
-							if(preg_match('/^([0-9kmb\/%.,]+) *(\([0-9kmb,.]+\))?/', $t, $match)){
-								
-								if(isset($match[2])){
-									
-									$table["Ratings"] = "{$match[1]} {$match[2]}";
-									continue;
-								}
-							}
-							
-							if(str_contains($t, "rating")){
-								
-								$table["Ratings"] = $t;
-								continue;
-							}
-						}
-					}
-				}
-			}
-			
-			// extract date from description
-			// Nov 6, 2017 — Keira Hagai from Jak and Daxter. I took off her belt/suspenders/goggles. Originally posted by DemonBoy on Models Resource, and edited and posted to Sketchfab
-			if($date === null){
-				$date_probe =
-					explode(
-						" — ",
-						$description,
-						2
-					);
-				
-				if(count($date_probe) === 2){
-					
-					$time = strtotime($date_probe[0]);
-					
-					if($time !== false){
-						
-						$description = $date_probe[1];
-						$date = $time;
-					}
-				}
-			}
-			
-			$sublinks = [];
-			
-			// get sublinks (rare)
-			$as =
-				$this->fuckhtml
-				->getElementsByClassName(
-					$this->getstyle([
-						"padding-right" => "6px",
-						"margin-top" => "4px",
-						"display" => "inline-block"
-					]),
-					"a"
-				);
-			
-			foreach($as as $sublink){
-				
-				$sublink_url =
-					$this->fuckhtml
-					->getTextContent(
-						$sublink["attributes"]["href"]
-					);
-				
-				$sublinks[] = [
-					"title" =>
-						$this->fuckhtml
-						->getTextContent($sublink),
-					"date" => null,
-					"url" => $this->convert_goto_to_resolver($sublink_url)
-				];
-			}
-			
-			$out["web"][] = [
-				"title" => $title,
-				"description" => $description,
-				"url" => $this->convert_goto_to_resolver($url),
-				"cuckurl" => $cuckurl,
-				"date" => $date,
-				"type" => "web",
-				"thumb" => $thumb,
-				"sublink" => $sublinks,
-				"table" => $table
-			];
-		}
-		
-		// no longer possible
-		//$this->resolve_gotos($out);
-		*/
 		
 		// dedup videos
 		$seen = [];
