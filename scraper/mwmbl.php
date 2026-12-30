@@ -6,9 +6,6 @@ class mwmbl{
 		
 		include "lib/backend.php";
 		$this->backend = new backend("mwmbl");
-		
-		include "lib/fuckhtml.php";
-		$this->fuckhtml = new fuckhtml();
 	}
 	
 	public function getfilters($page){
@@ -33,19 +30,17 @@ class mwmbl{
 		curl_setopt($curlproc, CURLOPT_ENCODING, ""); // default encoding
 		curl_setopt($curlproc, CURLOPT_HTTPHEADER,
 			["User-Agent: " . config::USER_AGENT,
-			"Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-			"Accept-Language: en-US,en;q=0.5",
-			"Accept-Encoding: gzip",
-			"Referer: https://beta.mwmbl.org/",
+			"Accept: */*",
+			"Accept-Language: en-CA,en-US;q=0.9,en;q=0.8",
+			"Accept-Encoding: gzip, deflate, br, zstd",
+			"Referer: https://mwmbl.org/search",
 			"DNT: 1",
 			"Sec-GPC: 1",
 			"Connection: keep-alive",
-			"Upgrade-Insecure-Requests: 1",
-			"Sec-Fetch-Dest: document",
-			"Sec-Fetch-Mode: navigate",
+			"Sec-Fetch-Dest: empty",
+			"Sec-Fetch-Mode: cors",
 			"Sec-Fetch-Site: same-origin",
-			"Priority: u=0, i",
-			"Sec-Fetch-User: ?1"]
+			"Priority: u=0"]
 		);
 		
 		curl_setopt($curlproc, CURLOPT_RETURNTRANSFER, true);
@@ -76,16 +71,17 @@ class mwmbl{
 		}
 		
 		try{
-			$html = $this->get(
+			$json = $this->get(
 				$this->backend->get_ip(), // no next page!
-				"https://beta.mwmbl.org/",
+				"https://mwmbl.org/search/__data.json",
 				[
-					"q" => $search
+					"q" => $search,
+					"x-sveltekit-invalidated" => "01"
 				]
 			);
 		}catch(Exception $error){
 			
-			throw new Exception("Failed to fetch HTML. If you're getting a timeout, make sure you have curl-impersonate setup.");
+			throw new Exception("Failed to fetch JSON");
 		}
 		
 		$out = [
@@ -104,129 +100,89 @@ class mwmbl{
 			"related" => []
 		];
 		
-		$this->fuckhtml->load($html);
+		$json = json_decode($json, true);
 		
-		$results =
-			$this->fuckhtml
-			->getElementsByClassName(
-				"result",
-				"li"
-			);
+		if($json === null){
+			
+			throw new Exception("Failed to decode JSON");
+		}
 		
-		foreach($results as $result){
+		if(!isset($json["nodes"])){
 			
-			$this->fuckhtml->load($result);
+			throw new Exception("Mwmbl did not return a nodes object");
+		}
+		
+		$target = null;
+		
+		foreach($json["nodes"] as $node){
 			
-			$p =
-				$this->fuckhtml
-				->getElementsByTagName("p");
+			if(
+				isset($node["type"]) &&
+				$node["type"] == "data"
+			){
+				
+				$target = &$node["data"];
+				break;
+			}
+		}
+		
+		if($target === null){
 			
-			$sublinks = [];
+			throw new Exception("Failed to find data node");
+		}
+		
+		$global_pointers = $target[$target[0]["results"]];
+		
+		foreach($global_pointers as $g_pointer){
 			
-			$mores =
-				$this->fuckhtml
-				->getElementsByClassName(
-					"result-link-more",
-					"div"
+			$result_pointer = &$target[$g_pointer]; // url, title, extract, source, votes pointers
+			
+			// get url
+			$url = $target[$result_pointer["url"]];
+			
+			// get title
+			$title =
+				$this->titledots(
+					$this->decode_pointer($result_pointer, $target, "title")
 				);
 			
-			foreach($mores as $more){
-				
-				$this->fuckhtml->load($more);
-				
-				$as =
-					$this->fuckhtml
-					->getElementsByClassName(
-						"more",
-						"a"
-					);
-				
-				if(count($as) === 0){
-					
-					// ?? invalid
-					continue;
-				}
-				
-				$sublinks[] = [
-					"title" =>
-						$this->titledots(
-							$this->fuckhtml
-							->getTextContent(
-								$this->fuckhtml
-								->getElementsByClassName(
-									"more-title",
-									"span"
-								)[0]
-							)
-						),
-					"description" =>
-						$this->titledots(
-							$this->fuckhtml
-							->getTextContent(
-								$this->fuckhtml
-								->getElementsByClassName(
-									"more-extract",
-									"span"
-								)[0]
-							)
-						),
-					"url" =>
-						$this->fuckhtml
-						->getTextContent(
-							$as[0]
-							["attributes"]
-							["href"]
-						)
-				];
-			}
-			
-			// reset
-			$this->fuckhtml->load($result);
+			// get description
+			$description =
+				$this->titledots(
+					$this->decode_pointer($result_pointer, $target, "extract")
+				);
 			
 			$out["web"][] = [
-				"title" =>
-					$this->titledots(
-						$this->fuckhtml
-						->getTextContent(
-							$this->fuckhtml
-							->getElementsByClassName(
-								"title",
-								$p
-							)[0]
-						)
-					),
-				"description" =>
-					$this->titledots(
-						$this->fuckhtml
-						->getTextContent(
-							$this->fuckhtml
-							->getElementsByClassName(
-								"extract",
-								$p
-							)[0]
-						)
-					),
-				"url" =>
-					$this->fuckhtml
-					->getTextContent(
-						$this->fuckhtml
-						->getElementsByTagName("a")
-						[0]
-						["attributes"]
-						["href"]
-					),
+				"title" => $title,
+				"description" => $description,
+				"url" => $target[$result_pointer["url"]],
 				"date" => null,
 				"type" => "web",
 				"thumb" => [
 					"url" => null,
 					"ratio" => null
 				],
-				"sublink" => $sublinks,
+				"sublink" => [],
 				"table" => []
 			];
 		}
 		
 		return $out;
+	}
+	
+	private function decode_pointer(&$result_pointer, &$target, $nodename){
+		
+		$text = [];
+		
+		foreach($target[$result_pointer[$nodename]] as $desc_pointer){
+			
+			$text[] = $target[$target[$desc_pointer]["value"]];
+		}
+		
+		return
+			trim(
+				implode("", $text)
+			);
 	}
 	
 	private function titledots($title){

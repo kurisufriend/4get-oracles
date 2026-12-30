@@ -307,7 +307,7 @@ class naver{
 		
 		$jsons =
 			preg_split(
-				'/r\.bootstrap\(document\.getElementById\("[a-f0-9-r]+"\), ?/',
+				'/\.bootstrap\(document\.getElementById\("[a-f0-9-r]+"\), ?/',
 				$html
 			);
 		
@@ -811,7 +811,7 @@ class naver{
 				$json =
 					$this->get(
 						$proxy,
-						"https://s.search.naver.com/p/video/48/search.naver",
+						"https://s.search.naver.com/p/video/49/search.naver",
 						$filters,
 						true
 					);
